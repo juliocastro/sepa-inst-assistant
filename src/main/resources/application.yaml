@@ -65,8 +65,8 @@ sepainst:
         url: https://www.europeanpaymentscouncil.eu/what-we-do/sepa-instant-credit-transfer
   ask:
     # Passages retrieved per question, and the minimum similarity (0-1) for a passage to be used.
-    # Tune these with the evaluation set (milestone 5).
-    top-k: 6
+    # Chosen with the evaluation set: top-k 6 -> 91% of cases passed, 10 -> 97%, 15 -> 97% (no gain).
+    top-k: 10
     min-score: 0.55
   eval:
     questions: eval/questions.yaml

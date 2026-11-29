@@ -27,7 +27,7 @@ public record SepaInstProperties(@DefaultValue Sources sources, @DefaultValue In
      * @param topK     passages retrieved per question
      * @param minScore minimum similarity (0-1) for a passage to be given to the model
      */
-    public record Ask(@DefaultValue("6") int topK, @DefaultValue("0.55") double minScore) {
+    public record Ask(@DefaultValue("10") int topK, @DefaultValue("0.55") double minScore) {
     }
 
     /**

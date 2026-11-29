@@ -89,7 +89,7 @@ The response carries the answer, whether it is grounded in the documents, and it
 
 How an answer is produced:
 
-1. The question is embedded and the 6 most similar chunks are retrieved from pgvector.
+1. The question is embedded and the 10 most similar chunks are retrieved from pgvector.
 2. Chunks below a minimum similarity (0.55) are discarded.
 3. If none is left, the API answers `"grounded": false` **without calling the model** — it never answers from the model's memory.
 4. Otherwise the model gets only those numbered passages, with instructions to answer from them alone, cite them (`[1]`, `[2][3]`) and say so when they don't contain the answer.
@@ -120,6 +120,18 @@ The report is written to `target/eval/latest.md` (plus a timestamped copy per ru
 | Cases passed | Grounded + expected section cited + all facts (or correctly declined) |
 
 Settings can be compared by overriding them on the command line, e.g. `--sepainst.ask.top-k=10 --sepainst.ask.min-score=0.5`.
+
+#### Results
+
+Gemini `gemini-3.8-flash` for answers, `gemini-embedding-001` (768 dimensions) for embeddings, chunks of up to 2,000 characters, minimum similarity 0.55. Evaluation set of 32 questions (28 answerable, 4 out of scope).
+
+| top-k | Cases passed | Retrieval hit | Citation hit | All facts | Out of scope declined | Avg. time |
+| --- | --- | --- | --- | --- | --- | --- |
+| 6 | 91% | 89% | 89% | 89% | 100% | 5.1 s |
+| **10** (default) | **97%** | **96%** | **96%** | **100%** | **100%** | **4.9 s** |
+| 15 | 97% | 96% | 96% | 100% | 100% | 5.0 s |
+
+With top-k 6, all three failures were retrieval misses: short sections (`2.4 Currency`, `1.5.2 Timestamps`) or IG sections outranked by Rulebook text using the same words. In each case the model declined instead of guessing. Raising top-k to 10 fixed them; 15 brought no further gain, so 10 is the default.
 
 ### Using Podman instead of Docker
 
