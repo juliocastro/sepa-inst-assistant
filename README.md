@@ -15,7 +15,7 @@ Ask a question about the scheme, for example *"When must the beneficiary PSP sen
 | 3. `/ask` v1 | Top-k retrieval + answer with sources (Gemini) | Done |
 | 5. Evaluation | 32 questions with expected section and facts; metrics report; tune top-k / min-score | Done |
 | 5b. Model comparison | Same evaluation set on Gemini and Claude | Next |
-| 6. Observability | Latency, token usage, retrieved chunks per answer | Planned |
+| 6. Observability | Metrics per step (search, model), tokens and estimated cost per answer, Prometheus endpoint | Done |
 | Phase 2 | Reconciliation agent with tool calling and human approval | Planned |
 
 ## Architecture
@@ -43,6 +43,7 @@ io.github.juliocastro.sepainst
 │   ├── in/cli/             --ingest and --eval commands
 │   ├── in/web/             REST API: POST /ask, problem-detail errors
 │   ├── out/ai/             Spring AI: pgvector storage, search, LLM
+│   ├── observability/      Micrometer decorators around the ports: timers, tokens, cost
 │   ├── out/document/       Source catalog, HTTPS download, PDF reading (PDFBox)
 │   └── out/evaluation/     YAML evaluation set, Markdown reports
 └── config/                 Spring wiring — the only place services meet adapters
@@ -133,6 +134,33 @@ Gemini `gemini-3.8-flash` for answers, `gemini-embedding-001` (768 dimensions) f
 
 With top-k 6, all three failures were retrieval misses: short sections (`2.4 Currency`, `1.5.2 Timestamps`) or IG sections outranked by Rulebook text using the same words. In each case the model declined instead of guessing. Raising top-k to 10 fixed them; 15 brought no further gain, so 10 is the default.
 
+### Observability
+
+Every question is measured end to end, without touching the core: the application ports are wrapped by decorators (`adapter/observability`) that time each call with Micrometer and delegate.
+
+| Metric | Type | What it shows |
+| --- | --- | --- |
+| `sepainst.ask` | timer, tag `outcome` | Questions by outcome: `answered`, `not_answered` (model called, nothing cited), `declined` (no relevant passage, model not called), `error` |
+| `sepainst.retrieval` | timer | Time spent in the vector search |
+| `sepainst.retrieval.passages`, `sepainst.retrieval.top.score` | summaries | How many chunks the search returned and how close the best one was |
+| `sepainst.generation` | timer | Time spent in the model call |
+| `sepainst.generation.tokens` | counter, tag `type` | Input and output tokens |
+| `sepainst.generation.cost.usd` | counter | Estimated cost, from `sepainst.pricing.*` (US dollars per million tokens) |
+
+Spring AI adds its own `gen_ai.client.*` and `db.vector.client.*` metrics. All of them are available at `/actuator/metrics` and, for Prometheus, at `/actuator/prometheus`:
+
+```bash
+curl -s localhost:8080/actuator/prometheus | grep sepainst_
+```
+
+Each answer also writes one log line, without the question text:
+
+```
+ask outcome=answered sources=2 inputTokens=4120 outputTokens=187 costUsd=0.003791 questionChars=58 ms=4310
+```
+
+The `/ask` response carries the token usage (`"usage": {"inputTokens": …, "outputTokens": …}`), and the evaluation report adds tokens and the estimated cost of the run.
+
 ### Using Podman instead of Docker
 
 Either give Podman a `docker` command (Spring Boot then manages `compose.yaml` as above):
@@ -187,6 +215,7 @@ On the Gemini free tier, chunks are embedded in batches of 20 with a 30-second p
 | `AskQuestionServiceTest`, `IngestDocumentServiceTest` | Unit — use cases with fake ports | Nothing |
 | `SectionAwareChunkerTest` | Unit — chunking rules | Nothing |
 | `EvalCaseTest`, `EvaluationServiceTest`, `YamlEvalCaseSourceTest`, ... | Unit — evaluation scoring, the evaluation set stays valid | Nothing |
+| `ObservabilityDecoratorsTest`, `TokenUsageAndPricingTest` | Unit — metrics, tokens and cost | Nothing |
 | `HttpDocumentFetcherTest`, `PdfBoxDocumentReaderTest`, `VectorStorePassageStoreTest`, `ChatClientAnswerGeneratorTest`, `AskControllerTest`, ... | Adapter tests (local HTTP server, generated PDFs, mocked vector store and model) | Nothing |
 | `ArchitectureTest` | Architecture rules (ArchUnit) | Nothing |
 | `SepaInstAssistantApplicationTests` | Integration — app + real pgvector, `/ask` validation over HTTP | Docker |

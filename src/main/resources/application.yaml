@@ -45,7 +45,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: health,info,metrics,prometheus
   endpoint:
     health:
       show-details: always
@@ -68,6 +68,11 @@ sepainst:
     # Chosen with the evaluation set: top-k 6 -> 91% of cases passed, 10 -> 97%, 15 -> 97% (no gain).
     top-k: 10
     min-score: 0.55
+  # Price of the chat model (US dollars per million tokens), to estimate the cost of answers.
+  # gemini-3.8-flash at the time of writing; check the provider's pricing page.
+  pricing:
+    input-per-million: 0.75
+    output-per-million: 3.75
   eval:
     questions: eval/questions.yaml
     report-directory: target/eval

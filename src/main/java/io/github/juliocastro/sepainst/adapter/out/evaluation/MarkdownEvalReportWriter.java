@@ -55,10 +55,15 @@ public class MarkdownEvalReportWriter implements EvalReportWriter {
                 .append(row("Citation hit (expected section cited)", report.citationHitRate(), report.answerable().size()))
                 .append(row("All facts stated", report.factRate(), report.answerable().size()))
                 .append(row("Out-of-scope questions declined", report.refusalRate(), report.unanswerable().size()))
-                .append("| Average time per question | ").append(report.averageMillis()).append(" ms |\n\n")
+                .append("| Average time per question | ").append(report.averageMillis()).append(" ms |\n")
+                .append("| Tokens (input / output) | ").append(report.totalUsage().inputTokens()).append(" / ")
+                .append(report.totalUsage().outputTokens()).append(" |\n")
+                .append("| Average tokens per model call | ").append(report.averageTokensPerModelCall()).append(" |\n")
+                .append("| Estimated cost of the run | ")
+                .append(String.format(Locale.ROOT, "$%.4f", report.totalCostUsd())).append(" |\n\n")
                 .append("## Cases\n\n")
-                .append("| Result | Case | Retrieved | Cited | Facts | Grounded | Time | Sources |\n")
-                .append("| --- | --- | --- | --- | --- | --- | --- | --- |\n");
+                .append("| Result | Case | Retrieved | Cited | Facts | Grounded | Time | Tokens | Sources |\n")
+                .append("| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n");
         for (EvalResult result : report.results()) {
             md.append("| ").append(result.passed() ? "PASS" : "FAIL")
                     .append(" | `").append(result.evalCase().id()).append('`')
@@ -67,6 +72,7 @@ public class MarkdownEvalReportWriter implements EvalReportWriter {
                     .append(" | ").append(result.factsFound().size()).append('/').append(result.evalCase().mustContain().size())
                     .append(" | ").append(mark(result.grounded()))
                     .append(" | ").append(result.millis()).append(" ms")
+                    .append(" | ").append(result.usage().totalTokens())
                     .append(" | ").append(sources(result))
                     .append(" |\n");
         }

@@ -11,7 +11,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 /** Application settings under the {@code sepainst} prefix. */
 @ConfigurationProperties("sepainst")
 public record SepaInstProperties(@DefaultValue Sources sources, @DefaultValue Ingestion ingestion,
-                                 @DefaultValue Ask ask, @DefaultValue Eval eval) {
+                                 @DefaultValue Ask ask, @DefaultValue Eval eval,
+                                 @DefaultValue Pricing pricing) {
 
     /**
      * @param directory local folder for downloaded documents (git-ignored)
@@ -28,6 +29,17 @@ public record SepaInstProperties(@DefaultValue Sources sources, @DefaultValue In
      * @param minScore minimum similarity (0-1) for a passage to be given to the model
      */
     public record Ask(@DefaultValue("10") int topK, @DefaultValue("0.55") double minScore) {
+    }
+
+    /**
+     * Price of the chat model, used to estimate the cost of answers. Prices change: check the
+     * provider's pricing page.
+     *
+     * @param inputPerMillion  US dollars per million input tokens
+     * @param outputPerMillion US dollars per million output tokens
+     */
+    public record Pricing(@DefaultValue("0.75") double inputPerMillion,
+                          @DefaultValue("3.75") double outputPerMillion) {
     }
 
     /**

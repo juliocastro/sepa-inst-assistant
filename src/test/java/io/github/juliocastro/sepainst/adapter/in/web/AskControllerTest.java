@@ -10,21 +10,25 @@ import org.junit.jupiter.api.Test;
 import io.github.juliocastro.sepainst.adapter.in.web.AskController.AskRequest;
 import io.github.juliocastro.sepainst.adapter.in.web.AskController.AskResponse;
 import io.github.juliocastro.sepainst.adapter.in.web.AskController.Source;
+import io.github.juliocastro.sepainst.adapter.in.web.AskController.Usage;
 import io.github.juliocastro.sepainst.domain.model.Answer;
 import io.github.juliocastro.sepainst.domain.model.SourceReference;
+import io.github.juliocastro.sepainst.domain.model.TokenUsage;
 
 class AskControllerTest {
 
     @Test
     void mapsTheAnswerAndItsSourcesToTheResponse() {
         AskController controller = new AskController(question -> Answer.grounded(
-                "Answer to: " + question.text(), List.of(new SourceReference("EPC122-16 IG", "2.3 Reject", 48))));
+                "Answer to: " + question.text(), List.of(new SourceReference("EPC122-16 IG", "2.3 Reject", 48)),
+                new TokenUsage(1200, 150)));
 
         AskResponse response = controller.ask(new AskRequest("  When is a negative pacs.002 sent?  "));
 
         assertThat(response.answer()).isEqualTo("Answer to: When is a negative pacs.002 sent?");
         assertThat(response.grounded()).isTrue();
         assertThat(response.sources()).containsExactly(new Source("EPC122-16 IG", "2.3 Reject", 48));
+        assertThat(response.usage()).isEqualTo(new Usage(1200, 150));
     }
 
     @Test
@@ -35,6 +39,7 @@ class AskControllerTest {
 
         assertThat(response.grounded()).isFalse();
         assertThat(response.sources()).isEmpty();
+        assertThat(response.usage()).isEqualTo(new Usage(0, 0));
     }
 
     @Test

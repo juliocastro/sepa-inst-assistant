@@ -62,7 +62,7 @@ public class AskQuestionService implements AskQuestionUseCase {
                 .toList();
 
         return sources.isEmpty()
-                ? new Answer(generated.text(), List.of(), false)
-                : Answer.grounded(generated.text(), sources);
+                ? new Answer(generated.text(), List.of(), false, generated.usage())
+                : Answer.grounded(generated.text(), sources, generated.usage());
     }
 }

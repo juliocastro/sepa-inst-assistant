@@ -10,8 +10,10 @@ import java.util.Objects;
  * @param sources  the documents the answer is based on; empty when the answer is not grounded
  * @param grounded {@code true} when the answer is based on retrieved passages; {@code false}
  *                 when no relevant passage was found and the assistant declined to answer
+ * @param usage    tokens the model consumed for this answer; {@link TokenUsage#NONE} when the
+ *                 model was not called
  */
-public record Answer(String text, List<SourceReference> sources, boolean grounded) {
+public record Answer(String text, List<SourceReference> sources, boolean grounded, TokenUsage usage) {
 
     static final String NOT_FOUND_TEXT =
             "No relevant information was found in the indexed documents to answer this question.";
@@ -22,14 +24,23 @@ public record Answer(String text, List<SourceReference> sources, boolean grounde
         if (grounded && sources.isEmpty()) {
             throw new IllegalArgumentException("a grounded answer must cite at least one source");
         }
+        usage = Objects.requireNonNullElse(usage, TokenUsage.NONE);
+    }
+
+    public Answer(String text, List<SourceReference> sources, boolean grounded) {
+        this(text, sources, grounded, TokenUsage.NONE);
     }
 
     public static Answer grounded(String text, List<SourceReference> sources) {
-        return new Answer(text, sources, true);
+        return new Answer(text, sources, true, TokenUsage.NONE);
+    }
+
+    public static Answer grounded(String text, List<SourceReference> sources, TokenUsage usage) {
+        return new Answer(text, sources, true, usage);
     }
 
     /** Answer returned instead of guessing when the documents do not cover the question. */
     public static Answer notFound() {
-        return new Answer(NOT_FOUND_TEXT, List.of(), false);
+        return new Answer(NOT_FOUND_TEXT, List.of(), false, TokenUsage.NONE);
     }
 }

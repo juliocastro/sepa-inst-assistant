@@ -16,6 +16,7 @@ import io.github.juliocastro.sepainst.domain.evaluation.EvalCase;
 import io.github.juliocastro.sepainst.domain.evaluation.EvalReport;
 import io.github.juliocastro.sepainst.domain.evaluation.EvalResult;
 import io.github.juliocastro.sepainst.domain.model.Answer;
+import io.github.juliocastro.sepainst.domain.model.ModelPricing;
 import io.github.juliocastro.sepainst.domain.model.Passage;
 import io.github.juliocastro.sepainst.domain.model.Question;
 
@@ -34,15 +35,18 @@ public class EvaluationService implements RunEvaluationUseCase {
     private final AskQuestionUseCase askQuestion;
     private final EvalReportWriter reportWriter;
     private final int topK;
+    private final ModelPricing pricing;
     private final String configuration;
     private final Clock clock;
 
     public EvaluationService(EvalCaseSource cases, PassageRetriever retriever, AskQuestionUseCase askQuestion,
-                             EvalReportWriter reportWriter, int topK, String configuration, Clock clock) {
+                             EvalReportWriter reportWriter, int topK, ModelPricing pricing, String configuration,
+                             Clock clock) {
         this.cases = Objects.requireNonNull(cases, "cases must not be null");
         this.retriever = Objects.requireNonNull(retriever, "retriever must not be null");
         this.askQuestion = Objects.requireNonNull(askQuestion, "askQuestion must not be null");
         this.reportWriter = Objects.requireNonNull(reportWriter, "reportWriter must not be null");
+        this.pricing = Objects.requireNonNull(pricing, "pricing must not be null");
         this.configuration = Objects.requireNonNull(configuration, "configuration must not be null");
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
         if (topK < 1) {
@@ -78,7 +82,8 @@ public class EvaluationService implements RunEvaluationUseCase {
             Answer answer = askQuestion.ask(question);
             boolean citationHit = answer.sources().stream().anyMatch(evalCase::isExpectedSource);
             return new EvalResult(evalCase, retrievalHit, citationHit, evalCase.factsFoundIn(answer.text()),
-                    answer.grounded(), answer.text(), answer.sources(), elapsedMillis(start), null);
+                    answer.grounded(), answer.text(), answer.sources(), elapsedMillis(start), null,
+                    answer.usage(), pricing.costUsd(answer.usage()));
         } catch (RuntimeException e) {
             return EvalResult.failed(evalCase, elapsedMillis(start), e.getClass().getSimpleName() + ": " + e.getMessage());
         }

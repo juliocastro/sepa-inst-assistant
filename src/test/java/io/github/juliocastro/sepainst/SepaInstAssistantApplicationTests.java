@@ -60,6 +60,16 @@ class SepaInstAssistantApplicationTests {
     }
 
     @Test
+    void exposesMetricsForPrometheus() throws Exception {
+        HttpResponse<String> response = HttpClient.newHttpClient().send(
+                HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/actuator/prometheus")).build(),
+                HttpResponse.BodyHandlers.ofString());
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body()).contains("jvm_memory_used_bytes");
+    }
+
+    @Test
     void askRejectsABlankQuestionWithAProblemDetail() throws Exception {
         HttpResponse<String> response = postAsk("{\"question\": \"   \"}");
 

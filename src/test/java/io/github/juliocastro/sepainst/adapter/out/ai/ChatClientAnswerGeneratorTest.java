@@ -11,11 +11,13 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.model.ChatResponse;
 
 import io.github.juliocastro.sepainst.domain.model.GeneratedAnswer;
 import io.github.juliocastro.sepainst.domain.model.Passage;
 import io.github.juliocastro.sepainst.domain.model.Question;
 import io.github.juliocastro.sepainst.domain.model.SourceReference;
+import io.github.juliocastro.sepainst.domain.model.TokenUsage;
 
 class ChatClientAnswerGeneratorTest {
 
@@ -53,21 +55,32 @@ class ChatClientAnswerGeneratorTest {
     }
 
     @Test
-    void returnsTheModelAnswer() {
+    void returnsTheModelAnswerWithItsTokenUsage() {
         ChatClient chatClient = mock(ChatClient.class, RETURNS_DEEP_STUBS);
-        when(chatClient.prompt().system(anyString()).user(anyString()).call().content())
-                .thenReturn("  A negative pacs.002 is sent when... [1]  ");
+        ChatResponse response = mock(ChatResponse.class, RETURNS_DEEP_STUBS);
+        when(chatClient.prompt().system(anyString()).user(anyString()).call().chatResponse()).thenReturn(response);
+        when(response.getResult().getOutput().getText()).thenReturn("  A negative pacs.002 is sent when... [1]  ");
+        when(response.getMetadata().getUsage().getPromptTokens()).thenReturn(1200);
+        when(response.getMetadata().getUsage().getCompletionTokens()).thenReturn(150);
 
         GeneratedAnswer answer = new ChatClientAnswerGenerator(chatClient).generate(QUESTION, PASSAGES);
 
         assertThat(answer.text()).isEqualTo("A negative pacs.002 is sent when... [1]");
         assertThat(answer.citations()).containsExactly(1);
+        assertThat(answer.usage()).isEqualTo(new TokenUsage(1200, 150));
+    }
+
+    @Test
+    void reportsNoUsageWhenTheProviderSendsNone() {
+        assertThat(ChatClientAnswerGenerator.usage(null)).isEqualTo(TokenUsage.NONE);
     }
 
     @Test
     void failsOnAnEmptyAnswer() {
         ChatClient chatClient = mock(ChatClient.class, RETURNS_DEEP_STUBS);
-        when(chatClient.prompt().system(anyString()).user(anyString()).call().content()).thenReturn(" ");
+        ChatResponse response = mock(ChatResponse.class, RETURNS_DEEP_STUBS);
+        when(chatClient.prompt().system(anyString()).user(anyString()).call().chatResponse()).thenReturn(response);
+        when(response.getResult().getOutput().getText()).thenReturn(" ");
 
         assertThatThrownBy(() -> new ChatClientAnswerGenerator(chatClient).generate(QUESTION, PASSAGES))
                 .isInstanceOf(IllegalStateException.class);

@@ -16,6 +16,7 @@ import io.github.juliocastro.sepainst.domain.model.GeneratedAnswer;
 import io.github.juliocastro.sepainst.domain.model.Passage;
 import io.github.juliocastro.sepainst.domain.model.Question;
 import io.github.juliocastro.sepainst.domain.model.SourceReference;
+import io.github.juliocastro.sepainst.domain.model.TokenUsage;
 
 /** Pure unit tests: no Spring, no database, no model — the ports are replaced by lambdas. */
 class AskQuestionServiceTest {
@@ -38,6 +39,17 @@ class AskQuestionServiceTest {
         assertThat(answer.grounded()).isTrue();
         assertThat(answer.text()).isEqualTo("generated from 3 passages");
         assertThat(answer.sources()).containsExactly(IG, RULEBOOK);
+    }
+
+    @Test
+    void passesTheModelTokenUsageToTheAnswer() {
+        PassageRetriever retriever = (question, max) -> List.of(new Passage("passage A", IG, 0.91));
+        AnswerGenerator generator = (question, passages) ->
+                new GeneratedAnswer("answer [1]", Set.of(1), new TokenUsage(900, 80));
+
+        Answer answer = new AskQuestionService(retriever, generator, 5, 0.7).ask(QUESTION);
+
+        assertThat(answer.usage()).isEqualTo(new TokenUsage(900, 80));
     }
 
     @Test

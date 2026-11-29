@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
 
+import io.github.juliocastro.sepainst.domain.model.TokenUsage;
+
 /** Results of a full evaluation run, with the aggregate metrics. */
 public record EvalReport(Instant startedAt, String configuration, List<EvalResult> results) {
 
@@ -45,6 +47,20 @@ public record EvalReport(Instant startedAt, String configuration, List<EvalResul
     /** Share of unanswerable cases correctly declined. */
     public double refusalRate() {
         return rate(unanswerable(), EvalResult::passed);
+    }
+
+    public TokenUsage totalUsage() {
+        return results.stream().map(EvalResult::usage).reduce(TokenUsage.NONE, TokenUsage::plus);
+    }
+
+    /** Average tokens per question that reached the model (declined questions cost nothing). */
+    public long averageTokensPerModelCall() {
+        return Math.round(results.stream().map(EvalResult::usage).filter(usage -> usage.totalTokens() > 0)
+                .mapToLong(TokenUsage::totalTokens).average().orElse(0));
+    }
+
+    public double totalCostUsd() {
+        return results.stream().mapToDouble(EvalResult::costUsd).sum();
     }
 
     public long averageMillis() {

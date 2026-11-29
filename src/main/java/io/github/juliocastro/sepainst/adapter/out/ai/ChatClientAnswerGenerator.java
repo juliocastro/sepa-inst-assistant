@@ -8,12 +8,15 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.metadata.Usage;
+import org.springframework.ai.chat.model.ChatResponse;
 
 import io.github.juliocastro.sepainst.application.port.out.AnswerGenerator;
 import io.github.juliocastro.sepainst.domain.model.GeneratedAnswer;
 import io.github.juliocastro.sepainst.domain.model.Passage;
 import io.github.juliocastro.sepainst.domain.model.Question;
 import io.github.juliocastro.sepainst.domain.model.SourceReference;
+import io.github.juliocastro.sepainst.domain.model.TokenUsage;
 
 /**
  * Generates answers with a chat model through Spring AI's {@link ChatClient}. The model only sees
@@ -47,16 +50,37 @@ public class ChatClientAnswerGenerator implements AnswerGenerator {
 
     @Override
     public GeneratedAnswer generate(Question question, List<Passage> passages) {
-        String answer = chatClient.prompt()
+        ChatResponse response = chatClient.prompt()
                 .system(SYSTEM_PROMPT)
                 .user(userMessage(question, passages))
                 .call()
-                .content();
+                .chatResponse();
+        String answer = text(response);
         if (answer == null || answer.isBlank()) {
             throw new IllegalStateException("The model returned an empty answer");
         }
         String text = answer.strip();
-        return new GeneratedAnswer(text, citations(text));
+        return new GeneratedAnswer(text, citations(text), usage(response));
+    }
+
+    private static String text(ChatResponse response) {
+        if (response == null || response.getResult() == null || response.getResult().getOutput() == null) {
+            return null;
+        }
+        return response.getResult().getOutput().getText();
+    }
+
+    /** Token counts reported by the provider; missing values count as zero. */
+    static TokenUsage usage(ChatResponse response) {
+        if (response == null || response.getMetadata() == null || response.getMetadata().getUsage() == null) {
+            return TokenUsage.NONE;
+        }
+        Usage usage = response.getMetadata().getUsage();
+        return new TokenUsage(count(usage.getPromptTokens()), count(usage.getCompletionTokens()));
+    }
+
+    private static long count(Object value) {
+        return value instanceof Number number ? Math.max(0, number.longValue()) : 0;
     }
 
     /** Passage numbers cited in the text: [1], [2][3], [1, 3] and ranges like [2-4]. */

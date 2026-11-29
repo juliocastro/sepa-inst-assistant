@@ -42,12 +42,17 @@ public class AskController {
     public record AskRequest(String question) {
     }
 
-    public record AskResponse(String answer, boolean grounded, List<Source> sources) {
+    public record AskResponse(String answer, boolean grounded, List<Source> sources, Usage usage) {
 
         static AskResponse from(Answer answer) {
             return new AskResponse(answer.text(), answer.grounded(),
-                    answer.sources().stream().map(Source::from).toList());
+                    answer.sources().stream().map(Source::from).toList(),
+                    new Usage(answer.usage().inputTokens(), answer.usage().outputTokens()));
         }
+    }
+
+    /** Tokens the model consumed for this answer (both zero when the model was not called). */
+    public record Usage(long inputTokens, long outputTokens) {
     }
 
     public record Source(String document, String section, Integer page) {
