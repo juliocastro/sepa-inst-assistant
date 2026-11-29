@@ -1,0 +1,198 @@
+# Evaluation set for sepa-inst-assistant.
+#
+# Every answerable question is anchored in the official text:
+#   document  - part of the document title the answer must come from (EPC004-16 = Rulebook, EPC122-16 = IG)
+#   sections  - section numbers where the answer is; a source matches if its section starts with one of them
+#   mustContain - facts the answer must state; "a|b" means either a or b (case-insensitive)
+# Unanswerable questions are outside the documents: the assistant must decline (grounded = false).
+#
+# Run: ./mvnw spring-boot:run -Dspring-boot.run.arguments="--eval --spring.main.web-application-type=none"
+
+cases:
+  # --- Rulebook (EPC004-16): business rules and time limits ---------------------------------
+  - id: rb-max-execution-time
+    question: What is the target maximum execution time of an SCT Inst transaction?
+    document: EPC004-16
+    sections: ["4.2.3"]
+    mustContain: ["5 seconds|five seconds|5 s"]
+
+  - id: rb-timeout-deadline
+    question: What is the time-out deadline for an SCT Inst transaction, counted from the Time Stamp?
+    document: EPC004-16
+    sections: ["4.2.3"]
+    mustContain: ["7 seconds|seven seconds"]
+
+  - id: rb-confirmation-after-timeout
+    question: After the time-out deadline, how long does the confirmation message have to reach the Originator PSP?
+    document: EPC004-16
+    sections: ["4.2.3"]
+    mustContain: ["2 seconds|two seconds", "9th second|ninth second"]
+
+  - id: rb-execution-cycle-start
+    question: When does the execution time cycle of an SCT Inst transaction start?
+    document: EPC004-16
+    sections: ["4.2.1", "4.2.3"]
+    mustContain: ["Time of Receipt"]
+
+  - id: rb-cut-off-times
+    question: Are there cut-off times for SCT Inst transactions?
+    document: EPC004-16
+    sections: ["4.2.2"]
+    mustContain: ["24 hours|24/7|all Calendar Days|every day", "no cut-off|not have a cut-off|no Cut-Off Time"]
+
+  - id: rb-charging
+    question: How are SCT Inst charges applied to the Originator and the Beneficiary?
+    document: EPC004-16
+    sections: ["4.2.4"]
+    mustContain: ["separately"]
+
+  - id: rb-currency
+    question: In which currency are SCT Inst transactions processed?
+    document: EPC004-16
+    sections: ["2.4"]
+    mustContain: ["euro"]
+
+  - id: rb-remittance-length
+    question: What is the maximum length of the remittance information in an SCT Inst?
+    document: EPC004-16
+    sections: ["2.7"]
+    mustContain: ["140"]
+
+  - id: rb-recall-reasons
+    question: For which reasons can an Originator PSP send an SCT Inst Recall?
+    document: EPC004-16
+    sections: ["4.3.2.2"]
+    mustContain: ["duplicate", "technical", "fraud"]
+
+  - id: rb-recall-deadline-duplicate
+    question: Within what period must a Recall for duplicate sending be sent?
+    document: EPC004-16
+    sections: ["4.3.2.2"]
+    mustContain: ["10 Banking Business Days|10 business days|ten banking business days"]
+
+  - id: rb-recall-deadline-fraud
+    question: Within what period can a Recall for a fraudulent SCT Inst be sent?
+    document: EPC004-16
+    sections: ["4.3.2.2"]
+    mustContain: ["13 months|thirteen months"]
+
+  - id: rb-recall-response-time
+    question: How long does the Beneficiary PSP have to respond to an SCT Inst Recall?
+    document: EPC004-16
+    sections: ["4.3.2.2"]
+    mustContain: ["15 Banking Business Days|15 business days|fifteen"]
+
+  - id: rb-rfro-count
+    question: How many Requests for Recall by the Originator can be sent for the same SCT Inst transaction?
+    document: EPC004-16
+    sections: ["4.3.2.3"]
+    mustContain: ["only one|one (1)|a single|just one|one request"]
+
+  - id: rb-status-investigation
+    question: When can the Originator PSP start the SCT Inst transaction status investigation procedure?
+    document: EPC004-16
+    sections: ["4.4"]
+    mustContain: ["time-out|timeout", "no confirmation|not received|has not reached|no positive or negative"]
+
+  - id: rb-funds-availability
+    question: What must the Beneficiary PSP be certain of before making the funds available to the Beneficiary?
+    document: EPC004-16
+    sections: ["4.2.3"]
+    mustContain: ["CSM", "positive confirmation"]
+
+  # --- Implementation Guidelines (EPC122-16): messages and formats ---------------------------
+  - id: ig-payment-message
+    question: Which ISO 20022 message carries the SCT Inst payment between PSPs?
+    document: EPC122-16
+    sections: ["2.1"]
+    mustContain: ["pacs.008.001.08"]
+
+  - id: ig-negative-confirmation
+    question: Which message and status are used for a negative confirmation of an SCT Inst?
+    document: EPC122-16
+    sections: ["2.2"]
+    mustContain: ["pacs.002.001.10", "RJCT"]
+
+  - id: ig-positive-confirmation-status
+    question: Which Group Status code is used in a positive confirmation message?
+    document: EPC122-16
+    sections: ["2.3"]
+    mustContain: ["ACCP"]
+
+  - id: ig-recall-message
+    question: Which message is used to recall an SCT Inst transaction?
+    document: EPC122-16
+    sections: ["2.4"]
+    mustContain: ["camt.056.001.08"]
+
+  - id: ig-recall-negative-response
+    question: Which message carries a negative response to a Recall of an SCT Inst?
+    document: EPC122-16
+    sections: ["2.5"]
+    mustContain: ["camt.029.001.09"]
+
+  - id: ig-recall-positive-response
+    question: Which message returns the funds as a positive response to a Recall of an SCT Inst?
+    document: EPC122-16
+    sections: ["2.6"]
+    mustContain: ["pacs.004.001.09"]
+
+  - id: ig-status-investigation-message
+    question: Which message is used for the SCT Inst transaction status investigation?
+    document: EPC122-16
+    sections: ["2.8"]
+    mustContain: ["pacs.028.001.03"]
+
+  - id: ig-timeout-reason-codes
+    question: Which reason codes indicate a time-out in a negative confirmation message?
+    document: EPC122-16
+    sections: ["2.2"]
+    mustContain: ["AB05", "AB06"]
+
+  - id: ig-local-instrument
+    question: How is an instant credit transfer identified in the pacs.008 message?
+    document: EPC122-16
+    sections: ["2.1"]
+    mustContain: ["INST", "Local Instrument"]
+
+  - id: ig-timestamp-precision
+    question: What precision must timestamps have in SCT Inst messages?
+    document: EPC122-16
+    sections: ["1.5.2"]
+    mustContain: ["millisecond"]
+
+  - id: ig-character-set
+    question: Which character set must PSPs support in SCT Inst messages?
+    document: EPC122-16
+    sections: ["1.4"]
+    mustContain: ["Latin"]
+
+  # --- Questions in Portuguese: the answer must come back in Portuguese -----------------------
+  - id: pt-max-execution-time
+    question: Qual é o tempo máximo alvo de execução de uma transferência SCT Inst?
+    document: EPC004-16
+    sections: ["4.2.3"]
+    mustContain: ["5 segundos|cinco segundos"]
+
+  - id: pt-recall-message
+    question: Que mensagem ISO 20022 é usada para fazer o recall de uma SCT Inst?
+    document: EPC122-16
+    sections: ["2.4"]
+    mustContain: ["camt.056"]
+
+  # --- Outside the documents: the assistant must decline ------------------------------------
+  - id: out-capital
+    question: What is the capital of France?
+    answerable: false
+
+  - id: out-football
+    question: Who won the 2022 FIFA World Cup?
+    answerable: false
+
+  - id: out-kafka
+    question: How do I configure Kafka consumer groups in Spring Boot?
+    answerable: false
+
+  - id: out-ecb-rate
+    question: What is the current main refinancing rate of the European Central Bank?
+    answerable: false

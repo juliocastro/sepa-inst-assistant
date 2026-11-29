@@ -1,0 +1,80 @@
+package io.github.juliocastro.sepainst.application.service;
+
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+import io.github.juliocastro.sepainst.application.port.in.AskQuestionUseCase;
+import io.github.juliocastro.sepainst.application.port.in.RunEvaluationUseCase;
+import io.github.juliocastro.sepainst.application.port.out.EvalCaseSource;
+import io.github.juliocastro.sepainst.application.port.out.EvalReportWriter;
+import io.github.juliocastro.sepainst.application.port.out.PassageRetriever;
+import io.github.juliocastro.sepainst.domain.evaluation.EvalCase;
+import io.github.juliocastro.sepainst.domain.evaluation.EvalReport;
+import io.github.juliocastro.sepainst.domain.evaluation.EvalResult;
+import io.github.juliocastro.sepainst.domain.model.Answer;
+import io.github.juliocastro.sepainst.domain.model.Passage;
+import io.github.juliocastro.sepainst.domain.model.Question;
+
+/**
+ * Asks every question of the evaluation set through the real use case and scores the answers.
+ * Retrieval is also measured on its own, before any filtering, to tell search problems apart from
+ * generation problems. One failing case never stops the run.
+ */
+public class EvaluationService implements RunEvaluationUseCase {
+
+    private final EvalCaseSource cases;
+    private final PassageRetriever retriever;
+    private final AskQuestionUseCase askQuestion;
+    private final EvalReportWriter reportWriter;
+    private final int topK;
+    private final String configuration;
+    private final Clock clock;
+
+    public EvaluationService(EvalCaseSource cases, PassageRetriever retriever, AskQuestionUseCase askQuestion,
+                             EvalReportWriter reportWriter, int topK, String configuration, Clock clock) {
+        this.cases = Objects.requireNonNull(cases, "cases must not be null");
+        this.retriever = Objects.requireNonNull(retriever, "retriever must not be null");
+        this.askQuestion = Objects.requireNonNull(askQuestion, "askQuestion must not be null");
+        this.reportWriter = Objects.requireNonNull(reportWriter, "reportWriter must not be null");
+        this.configuration = Objects.requireNonNull(configuration, "configuration must not be null");
+        this.clock = Objects.requireNonNull(clock, "clock must not be null");
+        if (topK < 1) {
+            throw new IllegalArgumentException("topK must be at least 1");
+        }
+        this.topK = topK;
+    }
+
+    @Override
+    public EvalReport run() {
+        var startedAt = clock.instant();
+        List<EvalResult> results = new ArrayList<>();
+        for (EvalCase evalCase : cases.load()) {
+            results.add(evaluate(evalCase));
+        }
+        EvalReport report = new EvalReport(startedAt, configuration, results);
+        reportWriter.write(report);
+        return report;
+    }
+
+    private EvalResult evaluate(EvalCase evalCase) {
+        long start = System.nanoTime();
+        try {
+            Question question = new Question(evalCase.question());
+            boolean retrievalHit = retriever.findRelevant(question, topK).stream()
+                    .map(Passage::source)
+                    .anyMatch(evalCase::isExpectedSource);
+            Answer answer = askQuestion.ask(question);
+            boolean citationHit = answer.sources().stream().anyMatch(evalCase::isExpectedSource);
+            return new EvalResult(evalCase, retrievalHit, citationHit, evalCase.factsFoundIn(answer.text()),
+                    answer.grounded(), answer.text(), answer.sources(), elapsedMillis(start), null);
+        } catch (RuntimeException e) {
+            return EvalResult.failed(evalCase, elapsedMillis(start), e.getClass().getSimpleName() + ": " + e.getMessage());
+        }
+    }
+
+    private static long elapsedMillis(long startNanos) {
+        return (System.nanoTime() - startNanos) / 1_000_000;
+    }
+}

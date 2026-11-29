@@ -68,6 +68,9 @@ sepainst:
     # Tune these with the evaluation set (milestone 5).
     top-k: 6
     min-score: 0.55
+  eval:
+    questions: eval/questions.yaml
+    report-directory: target/eval
   ingestion:
     max-chunk-chars: 2000
     # Gemini free tier allows about 30k tokens per minute: ~20 chunks of 2,000 characters,

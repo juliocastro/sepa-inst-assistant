@@ -11,7 +11,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 /** Application settings under the {@code sepainst} prefix. */
 @ConfigurationProperties("sepainst")
 public record SepaInstProperties(@DefaultValue Sources sources, @DefaultValue Ingestion ingestion,
-                                 @DefaultValue Ask ask) {
+                                 @DefaultValue Ask ask, @DefaultValue Eval eval) {
 
     /**
      * @param directory local folder for downloaded documents (git-ignored)
@@ -28,6 +28,14 @@ public record SepaInstProperties(@DefaultValue Sources sources, @DefaultValue In
      * @param minScore minimum similarity (0-1) for a passage to be given to the model
      */
     public record Ask(@DefaultValue("6") int topK, @DefaultValue("0.55") double minScore) {
+    }
+
+    /**
+     * @param questions       the evaluation set
+     * @param reportDirectory where evaluation reports are written
+     */
+    public record Eval(@DefaultValue("eval/questions.yaml") Path questions,
+                       @DefaultValue("target/eval") Path reportDirectory) {
     }
 
     /**

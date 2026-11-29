@@ -83,6 +83,12 @@
             <version>${pdfbox.version}</version>
         </dependency>
 
+        <!-- Reads the evaluation set (eval/questions.yaml); version managed by Spring Boot -->
+        <dependency>
+            <groupId>org.yaml</groupId>
+            <artifactId>snakeyaml</artifactId>
+        </dependency>
+
         <!-- Starts compose.yaml automatically on `mvn spring-boot:run` -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

@@ -13,7 +13,8 @@ Ask a question about the scheme, for example *"When must the beneficiary PSP sen
 | 1. Skeleton | Spring Boot + Spring AI, PostgreSQL/pgvector, hexagonal layers, architecture tests, core use case with unit tests | Done |
 | 2. First ingestion | Download EPC documents, chunk by section, embed, store with metadata | Done |
 | 3. `/ask` v1 | Top-k retrieval + answer with sources (Gemini) | Done |
-| 5. Evaluation | 20+ questions with expected answer and source; compare Gemini and Claude | Next |
+| 5. Evaluation | 32 questions with expected section and facts; metrics report; tune top-k / min-score | Done |
+| 5b. Model comparison | Same evaluation set on Gemini and Claude | Next |
 | 6. Observability | Latency, token usage, retrieved chunks per answer | Planned |
 | Phase 2 | Reconciliation agent with tool calling and human approval | Planned |
 
@@ -31,17 +32,19 @@ Client ──► /ask ──► embed question ──► top-k search ┘──�
 io.github.juliocastro.sepainst
 ├── domain/                 Business concepts — plain Java, no framework, no I/O
 │   ├── model/              Question, Answer, Passage, SourceDocument, DocumentChunk...
-│   └── chunking/           SectionAwareChunker: splits documents by numbered section
+│   ├── chunking/           SectionAwareChunker: splits documents by numbered section
+│   └── evaluation/         EvalCase, EvalResult, EvalReport: how answers are scored
 ├── application/            Use cases and the ports they need
 │   ├── port/in/            What the app offers: AskQuestionUseCase, IngestDocumentUseCase
 │   ├── port/out/           What the app needs: SourceCatalog, DocumentFetcher, DocumentReader,
 │   │                       PassageStore, PassageRetriever, AnswerGenerator
 │   └── service/            Use case implementations (plain Java)
 ├── adapter/                Technology at the edges
-│   ├── in/cli/             --ingest command
+│   ├── in/cli/             --ingest and --eval commands
 │   ├── in/web/             REST API: POST /ask, problem-detail errors
 │   ├── out/ai/             Spring AI: pgvector storage, search, LLM
-│   └── out/document/       Source catalog, HTTPS download, PDF reading (PDFBox)
+│   ├── out/document/       Source catalog, HTTPS download, PDF reading (PDFBox)
+│   └── out/evaluation/     YAML evaluation set, Markdown reports
 └── config/                 Spring wiring — the only place services meet adapters
 ```
 
@@ -93,6 +96,30 @@ How an answer is produced:
 5. The response lists **only the passages the model cited**. An answer that cites nothing (e.g. "the passages do not say") is returned with `"grounded": false`.
 
 `sepainst.ask.top-k` and `sepainst.ask.min-score` are tuned with the evaluation set. The chat model can be changed with `GEMINI_CHAT_MODEL`.
+
+### Evaluating the answers
+
+The quality of the assistant is measured, not eyeballed. [`eval/questions.yaml`](eval/questions.yaml) holds 32 questions written from the official documents:
+
+- **28 answerable** — each with the document and section where the answer is, and the facts the answer must state (e.g. *target maximum execution time* → Rulebook `4.2.3`, must say "5 seconds");
+- **4 out of scope** — the assistant must decline them;
+- 2 of them in Portuguese, to check the answer comes back in the language of the question.
+
+```bash
+./mvnw spring-boot:run -Dspring-boot.run.arguments="--eval --spring.main.web-application-type=none"
+```
+
+The report is written to `target/eval/latest.md` (plus a timestamped copy per run):
+
+| Metric | What it tells |
+| --- | --- |
+| Retrieval hit | The expected section was among the retrieved chunks — a miss is a **search** problem (chunking, embeddings, top-k) |
+| Citation hit | The answer cited the expected section — a miss with a retrieval hit is a **generation** problem |
+| All facts stated | The answer contains every expected fact |
+| Out-of-scope declined | Questions outside the documents get `"grounded": false` |
+| Cases passed | Grounded + expected section cited + all facts (or correctly declined) |
+
+Settings can be compared by overriding them on the command line, e.g. `--sepainst.ask.top-k=10 --sepainst.ask.min-score=0.5`.
 
 ### Using Podman instead of Docker
 
@@ -147,6 +174,7 @@ On the Gemini free tier, chunks are embedded in batches of 20 with a 30-second p
 | --- | --- | --- |
 | `AskQuestionServiceTest`, `IngestDocumentServiceTest` | Unit — use cases with fake ports | Nothing |
 | `SectionAwareChunkerTest` | Unit — chunking rules | Nothing |
+| `EvalCaseTest`, `EvaluationServiceTest`, `YamlEvalCaseSourceTest`, ... | Unit — evaluation scoring, the evaluation set stays valid | Nothing |
 | `HttpDocumentFetcherTest`, `PdfBoxDocumentReaderTest`, `VectorStorePassageStoreTest`, `ChatClientAnswerGeneratorTest`, `AskControllerTest`, ... | Adapter tests (local HTTP server, generated PDFs, mocked vector store and model) | Nothing |
 | `ArchitectureTest` | Architecture rules (ArchUnit) | Nothing |
 | `SepaInstAssistantApplicationTests` | Integration — app + real pgvector, `/ask` validation over HTTP | Docker |
