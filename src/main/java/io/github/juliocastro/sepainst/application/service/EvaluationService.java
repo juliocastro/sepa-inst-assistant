@@ -1,5 +1,7 @@
 package io.github.juliocastro.sepainst.application.service;
 
+import java.lang.System.Logger;
+import java.lang.System.Logger.Level;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,6 +25,9 @@ import io.github.juliocastro.sepainst.domain.model.Question;
  * generation problems. One failing case never stops the run.
  */
 public class EvaluationService implements RunEvaluationUseCase {
+
+    /** JDK logging keeps this layer free of frameworks; Spring Boot routes it to the application log. */
+    private static final Logger log = System.getLogger(EvaluationService.class.getName());
 
     private final EvalCaseSource cases;
     private final PassageRetriever retriever;
@@ -49,9 +54,14 @@ public class EvaluationService implements RunEvaluationUseCase {
     @Override
     public EvalReport run() {
         var startedAt = clock.instant();
+        List<EvalCase> evalCases = cases.load();
+        log.log(Level.INFO, "Evaluating {0} cases ({1})", evalCases.size(), configuration);
         List<EvalResult> results = new ArrayList<>();
-        for (EvalCase evalCase : cases.load()) {
-            results.add(evaluate(evalCase));
+        for (EvalCase evalCase : evalCases) {
+            EvalResult result = evaluate(evalCase);
+            results.add(result);
+            log.log(Level.INFO, "[{0}/{1}] {2} {3} ({4} ms)", results.size(), evalCases.size(),
+                    result.passed() ? "PASS" : "FAIL", evalCase.id(), result.millis());
         }
         EvalReport report = new EvalReport(startedAt, configuration, results);
         reportWriter.write(report);
